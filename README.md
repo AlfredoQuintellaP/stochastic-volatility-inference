@@ -115,9 +115,7 @@ $$
 A standard approach to estimate these parameters is Maximum Likelihood Estimation (MLE):
 
 $$
-\hat{\psi}_{MLE} =
-\underset{\psi}{\operatorname{argmax}}\;
-p(y_{1:T}\mid\psi).
+\hat{\psi}_{MLE}=\underset{\psi}{\mathrm{arg\,max}}\; p(y_{1:T}\mid\psi).
 $$
 
 The problem is that the volatility is a latent state, i.e., we don't observe it directly from our data, it's a intern variable. So, to compute this likelihood, we need to consider possible values of the latent states through time:
@@ -137,7 +135,7 @@ First thing, most of the math steps needed will be upload as photos in the resul
 The paper first establishes conditions under which the GA-SV process is striclty stationary and ergodic. In particular, Theorem 2.1 states that these properties 
 
 $$
-|\phi|<1,\qquad\operatorname{Var}(f(\epsilon_t;\theta))<\infty.
+|\phi|<1,\qquad\mathrm{Var}(f(\epsilon_t;\theta))<\infty.
 $$
 
 Under additional moment-existence conditions on the innovation distribution and the function $f$, the process has finite, time-invariant moments. The paper derives the following general expression for the moments of returns:
@@ -163,7 +161,7 @@ $$
 The paper also derives the theoretical autocorrelation function of power-transformed absolute returns. For a positive integer $c$, it is defined as
 
 $$
-\rho_c(\tau)=\operatorname{Corr}\left(|y_t|^c,\,|y_{t+\tau}|^c\right),
+\rho_c(\tau)=\mathrm{Corr}\left(|y_t|^c,\,|y_{t+\tau}|^c\right),
 $$
 
 where $\tau$ is the time lag.
@@ -173,7 +171,7 @@ This measures how strongly the magnitude of returns at time $t$ is related to th
 For our purposes, the most relevant case is $c=2$ and $\tau=1$:
 
 $$
-\rho_2(1)=\operatorname{Corr}(y_t^2,y_{t+1}^2).
+\rho_2(1)=\mathrm{Corr}(y_t^2,y_{t+1}^2).
 $$
 
 This quantity measures the persistence of squared returns and is commonly used to study volatility clustering. A positive value indicates that large squared returns tend to be followed by large squared returns, while small squared returns tend to be followed by small ones.
@@ -185,7 +183,7 @@ Theorem 2.2 in the paper provides a theoretical expression for this autocorrelat
 To study the asymmetric relationship between returns and future volatility, the paper also considers the cross-correlation between returns and future power-transformed absolute returns:
 
 $$
-\rho_{c1}(\tau)=\operatorname{Corr}\left(y_t,\,|y_{t+\tau}|^c\right),\qquad \tau>0.
+\rho_{c1}(\tau)=\mathrm{Corr}\left(y_t,\,|y_{t+\tau}|^c\right),\qquad \tau>0.
 $$
 
 Unlike the autocorrelation above, this quantity relates the sign of today's return to the magnitude of future returns.
@@ -193,7 +191,7 @@ Unlike the autocorrelation above, this quantity relates the sign of today's retu
 For $c=2$ and $\tau=1$, we obtain
 
 $$
-\rho_{21}(1)=\operatorname{Corr}(y_t,y_{t+1}^2).
+\rho_{21}(1)=\mathrm{Corr}(y_t,y_{t+1}^2).
 $$
 
 A negative value indicates that negative returns tend to be followed by larger squared returns than positive returns. This is the characteristic pattern associated with the leverage effect.
