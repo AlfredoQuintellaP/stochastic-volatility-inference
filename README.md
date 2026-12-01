@@ -287,7 +287,12 @@ What we see:
 
 ## Bootstrap Particle Filter
 
-As seen, if we solve for $p(y_{1:T}\mid\psi) =\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}$ we can work our way with the MLE estimator. One possible method is the bootstrap particle filter, where in basic words we work with a big number of hipotesis (particles) and look which of them are more plausible. After that we can give more weight to more compatile hipotesis and see wich particles to continue using.
+As seen, if we solve for $p(y_{1:T}\mid\psi) =\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}$ we can work our way with the MLE estimator. One possible method is the particle filter, where in basic words we work with a big number of hipotesis (particles) and look which of them are more plausible. After that we can give more weight to more compatile hipotesis and see wich particles to continue using.
+For a bootstrap particle filter we use the transintion equation of the model to produce the particles. This basically says that, given that the proposal distribution is $q$, we have:
+
+$$
+q(x_t|x_{t-1},y_t)=p(x_t|x_{t-1}).
+$$
 
 ### How a filter rate each particle?
 
@@ -309,4 +314,57 @@ With this we have the basic means to rate each particle, seeing how close they a
 
 ### Weights and resampling
 
-(still not sure if i will write this or go to how to advance in the process and briefly explain this there...)
+Each particle gets a weight proportional to the probability of observing the return we actually had:
+
+$$
+w_t^{(i)}\propto p(y_t\mid h_t^{(i)},\psi).
+$$
+
+after normalizing the weights:
+
+$$
+\widetilde w_t^{(i)}=\frac{w_t^{(i)}}{\sum_{j=1}^N w_t^{(j)}}.
+$$
+
+As expected, particles with bigger weights are more compatible to the data.
+
+But, if we continue to update the weights without any intervention, some particles are going to concentrate almost all the probability while the other will have almost null weight. For this reason, we do something called resampling, where we select again $N$ particles, giving preference to the ones with bigger weight. After the resampling, all have the same weight.
+
+### Going to the next day
+
+In GA-SV, the transintion equation is given by:
+
+$$
+h_{t+1}=\mu+\phi(h_t-\mu)+f(\epsilon_t;\theta)+\eta_t.
+$$
+
+where we only need to produce a new inovation of volatility now:
+
+$$
+\eta_t^{(i)}\sim\mathcal N(0,\sigma_\eta^2).
+$$
+
+And now we can move forward to the next day $(t)$ using the transintion equation.
+
+### MLE and finishing the estimation
+
+Our main objective was to estimate $\psi=(\mu,\phi,\theta,\sigma_\eta^2)$, for that we would like to maximize our marginal likelihood $L(\psi)=p(y_{1:T}\mid\psi)$, wich achives the integral of all posible trajectories of volatility $p(y_{1:T}\mid\psi)=\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}$. 
+Now that we can aproximate for each instant $t$ the predictive density of the observation $p(y_t|y_{1:t-1},\psi)$, if each particle have equal weight before observing $y_t$, one estimation of this density is:
+
+$$
+\widehat p(y_t\mid y_{1:t-1},\psi)=\frac{1}{N}\sum_{i=1}^{N}p(y_t\mid h_t^{(i)},\psi)
+$$
+
+which is basically the average of the individual likelihoods of the particles. Since the likelihood can be broken down in predictive densinities:
+
+$$
+p(y_{1:T}\mid\psi)=\prod_{t=1}^{T}p(y_t\mid y_{1:t-1},\psi),
+$$
+
+wich we can aproximate wich the results of the particle filters and use in log-likelihood as:
+
+$$
+\widehat\ell(\psi)=\sum_{t=1}^{T}\log\widehat p(y_t\mid y_{1:t-1},\psi)
+$$
+
+This is in the case where we do a resampling after each step. If in other way we don't do it, we would have different weights and would get a weighted sum.
