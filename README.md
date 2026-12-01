@@ -201,8 +201,6 @@ Theorem 2.3 derives the theoretical expression for these cross-correlations. Tog
 - **Volatility clustering:** how persistent the magnitude of returns is over time.
 - **Leverage effect:** how the sign of past returns is related to future return magnitudes.
 
-These two quantities will be used throughout the following sections to compare the different GA-SV specifications.
-
 ### How the leverage and the threshold change the correlations
  
 The first thing the paper does is to show how the parameters of $f$ change two quantities that we can also measure in the data:
@@ -286,3 +284,29 @@ What we see:
 ## I'll finish the middle part later because I have to deliver the final part :(
 
 -------------------------------
+
+## Bootstrap Particle Filter
+
+As seen, if we solve for $p(y_{1:T}\mid\psi) =\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}$ we can work our way with the MLE estimator. One possible method is the bootstrap particle filter, where in basic words we work with a big number of hipotesis (particles) and look which of them are more plausible. After that we can give more weight to more compatile hipotesis and see wich particles to continue using.
+
+### How a filter rate each particle?
+
+Let's say we have a particle $h_t^{(i)}$. It's going to represent the hipotesis for the volatility in the day $t$. With the basic equations of the GA-SV models:
+
+$$
+\epsilon_t^{(i)}=y_t e^{-h_t^{(i)}/2}}
+$$
+
+and using a change of variables in the density of probability of the distribution of returns:
+
+$$
+p(y_t\mid h_t,\psi)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2}}
+$$
+
+where the second factor is the Jacobian of the transformation between $y_t$ and $\epsilon_t$ and $p_\epsilon$ is the assumed distribution of $\epsilon_t$.
+
+With this we have the basic means to rate each particle, seeing how close they are to the expected distribution.
+
+### Weights and resampling
+
+(still not sure if i will write this or go to how to advance in the process and briefly explain this there...)
