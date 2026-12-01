@@ -158,6 +158,53 @@ $$
 E(|y_t|^c)=\exp\left(\frac{c\mu}{2}\right)E(|\epsilon_t|^c)\exp\left(\frac{c^2\sigma_\eta^2}{8(1-\phi^2)}\right)P\left(\frac{c}{2},\phi\right).
 $$
 
+#### Autocorrelation of power-transformed absolute returns
+
+The paper also derives the theoretical autocorrelation function of power-transformed absolute returns. For a positive integer $c$, it is defined as
+
+$$
+\rho_c(\tau)=\operatorname{Corr}\left(|y_t|^c,\,|y_{t+\tau}|^c\right),
+$$
+
+where $\tau$ is the time lag.
+
+This measures how strongly the magnitude of returns at time $t$ is related to the magnitude of returns $\tau$ periods later.
+
+For our purposes, the most relevant case is $c=2$ and $\tau=1$:
+
+$$
+\rho_2(1)=\operatorname{Corr}(y_t^2,y_{t+1}^2).
+$$
+
+This quantity measures the persistence of squared returns and is commonly used to study volatility clustering. A positive value indicates that large squared returns tend to be followed by large squared returns, while small squared returns tend to be followed by small ones.
+
+Theorem 2.2 in the paper provides a theoretical expression for this autocorrelation as a function of the model parameters and the innovation distribution.
+
+#### Cross-correlation and the leverage effect
+
+To study the asymmetric relationship between returns and future volatility, the paper also considers the cross-correlation between returns and future power-transformed absolute returns:
+
+$$
+\rho_{c1}(\tau)=\operatorname{Corr}\left(y_t,\,|y_{t+\tau}|^c\right),\qquad \tau>0.
+$$
+
+Unlike the autocorrelation above, this quantity relates the sign of today's return to the magnitude of future returns.
+
+For $c=2$ and $\tau=1$, we obtain
+
+$$
+\rho_{21}(1)=\operatorname{Corr}(y_t,y_{t+1}^2).
+$$
+
+A negative value indicates that negative returns tend to be followed by larger squared returns than positive returns. This is the characteristic pattern associated with the leverage effect.
+
+Theorem 2.3 derives the theoretical expression for these cross-correlations. Together, $\rho_2(1)$ and $\rho_{21}(1)$ allow us to study two distinct properties of the model:
+
+- **Volatility clustering:** how persistent the magnitude of returns is over time.
+- **Leverage effect:** how the sign of past returns is related to future return magnitudes.
+
+These two quantities will be used throughout the following sections to compare the different GA-SV specifications.
+
 ### How the leverage and the threshold change the correlations
  
 The first thing the paper does is to show how the parameters of $f$ change two quantities that we can also measure in the data:
