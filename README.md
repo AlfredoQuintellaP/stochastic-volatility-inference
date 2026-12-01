@@ -74,7 +74,12 @@ $$
 h_t - \mu = \phi(h_{t-1} - \mu) + \eta_{t-1},
 $$
  
-where $\eta_t \sim \mathcal{N}(0,\sigma_\eta^2)$ is the volatility noise, independent of $\epsilon_t$.
+where:
+
+- $\mu$ is the reference level of the log-volatility. Basically, the level towards which the autoregressive component pulls log-volatility
+- $\eta_t \sim \mathcal{N}(0,\sigma_\eta^2)$ is the volatility noise, independent of $\epsilon_t$.
+- $\phi$ controls the rate of decay towards zero of the autocorrelations of power-transformed absolute returns, hence, the persistence of volatility shocks.
+
  
 This means volatility tends to persist over time: periods of high volatility tend to be followed by high volatility, while quiet periods tend to remain quiet.
  
@@ -86,20 +91,80 @@ $$
  
 Here:
  
-- $\mu$ is the scale parameter, related to the marginal variance of the returns.
-- $\phi$ controls volatility persistence.
-- $f(\epsilon_{t-1};\theta)$ captures the impact of the past *standardized shock* $\epsilon_{t-1}$ (the return divided by its volatility) on current volatility, and has the same sign as the return.
+- $f(\epsilon_{t-1};\theta)$ captures the impact of the past *standardized shock* $\epsilon_{t-1}$ (the return divided by its volatility) on current volatility.
 - $\eta_t \sim \mathcal{N}(0,\sigma_\eta^2)$ is additional Gaussian noise, independent of $\epsilon_t$.
 This allows the model to capture the leverage effect: negative returns tend to increase future volatility more than positive returns of the same magnitude.
+- $\theta$ is the set of parameters that define the function f.
  
 A second difference is that, in the GA-SV family, $\epsilon_t$ does not need to be Gaussian: it can be any i.i.d. sequence with mean zero and variance one. The paper uses a standardized Generalized Error Distribution (GED), which allows for heavier tails than the Normal.
- 
+
+### Parameter Estimation and Latent States
+
+The basic data we have is the temporal series of returns:
+
+$$
+y_{1:T} = (y_1,y_2,\cdots,y_T).
+$$
+
+Since the volatility $h_t$ is latent (unobserved), we need to estimate the model parameters to infer its evolution over time.
+
+$$
+\psi = (\mu,\phi,\theta,\sigma_\eta^2).
+$$
+
+A standard approach to estimate these parameters is Maximum Likelihood Estimation (MLE):
+
+$$
+\hat{\psi}_{MLE} =
+\underset{\psi}{\operatorname{argmax}}\;
+p(y_{1:T}\mid\psi).
+$$
+
+The problem is that the volatility is a latent state, i.e., we don't observe it directly from our data, it's a intern variable. So, to compute this likelihood, we need to consider possible values of the latent states through time:
+
+$$
+p(y_{1:T}\mid\psi) =\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}
+$$
+
+This integral generally doesn't have an analytical simple solution for the GA-SV, that's why we normally use a numerical method to solve it.
+
+### Moments, Autocorrelation, Cross-Correlation and propostions from the paper
+
+First thing, most of the math steps needed will be upload as photos in the results folder. This markdown is more focussed in the replication, propositons and comparisons then with the direct math results from the theorems of the paper. Since the readability here would not be so good, I'll upload just the photos of what I've done and the middle results can be checked there.
+
+#### Moments of returns 
+
+The paper first establishes conditions under which the GA-SV process is striclty stationary and ergodic. In particular, Theorem 2.1 states that these properties 
+
+$$
+|\phi|<1,\qquad\operatorname{Var}(f(\epsilon_t;\theta))<\infty.
+$$
+
+Under additional moment-existence conditions on the innovation distribution and the function $f$, the process has finite, time-invariant moments. The paper derives the following general expression for the moments of returns:
+
+$$
+E(y_t^c) = \exp\left(\frac{c\mu}{2}\right) E(\epsilon_t^c)\exp\left(\frac{c^2\sigma_\eta^2}{8(1-\phi^2)}\right) P\left(\frac{c}{2},\phi\right),
+$$
+
+where
+
+$$
+P(a,b)\equiv\prod_{i=1}^{\infty}E\left[\exp\left(ab^{i-1}f(\epsilon_{t-i};\theta)\right)\right].
+$$
+
+A similar expression holds for the absolute moments:
+
+$$
+E(|y_t|^c)=\exp\left(\frac{c\mu}{2}\right)E(|\epsilon_t|^c)\exp\left(\frac{c^2\sigma_\eta^2}{8(1-\phi^2)}\right)P\left(\frac{c}{2},\phi\right).
+$$
+
 ### How the leverage and the threshold change the correlations
  
 The first thing the paper does is to show how the parameters of $f$ change two quantities that we can also measure in the data:
  
 - $\rho_2(1) = \mathrm{Corr}(y_t^2, y_{t+1}^2)$: the first-order autocorrelation of squared returns (volatility clustering).
 - $\rho_{21}(1) = \mathrm{Corr}(y_t, y_{t+1}^2)$: the first-order cross-correlation between the return today and the squared return tomorrow (leverage effect).
+
 Figure 1 shows both for a Gaussian TGA-SV model ($\phi = 0.98$, $\sigma_\eta^2 = 0.05$) as a function of the threshold $\alpha$ and the leverage parameter $\gamma_1$, for $\gamma_2 = 0$ (dark blue) and $\gamma_2 = 0.1$ (green).
  
 ![Figure 1](results/images/figure1_rho2_rho21_vs_alpha_gamma1.png)
@@ -170,3 +235,9 @@ What we see:
 - **A-ARSV (middle):** the surface is smooth, since $f=\gamma_1\epsilon_{t-1}$ is linear in the shock: a negative shock raises $V_t$ and a positive one lowers it, with no kink.
 - **E-SV (bottom):** there is no jump, but a kink at $\epsilon_{t-1}=0$ because of $|\epsilon_{t-1}|$. With $\gamma_1=-0.08$ and $\gamma_2=0.1$ the log-response is steep for negative shocks (slope $-0.18$) and almost flat for positive ones (slope $0.02$).
 - In all panels the effect of $\epsilon_{t-1}$ is larger when $\eta_{t-1}$ is positive. This is because $V_t = \exp(f)\exp(\eta)$: the shocks multiply each other, so the same change in $f$ is a larger change in $V_t$ when volatility is already high.
+
+-------------------------------
+
+## I'll finish the middle part later because I have to deliver the final part :(
+
+-------------------------------
