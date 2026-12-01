@@ -294,13 +294,13 @@ As seen, if we solve for $p(y_{1:T}\mid\psi) =\int p(y_{1:T},h_{1:T}\mid\psi)\,d
 Let's say we have a particle $h_t^{(i)}$. It's going to represent the hipotesis for the volatility in the day $t$. With the basic equations of the GA-SV models:
 
 $$
-\epsilon_t^{(i)}=y_t e^{-h_t^{(i)}/2}}
+\epsilon_t^{(i)}=y_t e^{-h_t^{(i)}/2}
 $$
 
 and using a change of variables in the density of probability of the distribution of returns:
 
 $$
-p(y_t\mid h_t,\psi)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2}}
+p(y_t\mid h_t,\psi)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2} 
 $$
 
 where the second factor is the Jacobian of the transformation between $y_t$ and $\epsilon_t$ and $p_\epsilon$ is the assumed distribution of $\epsilon_t$.
