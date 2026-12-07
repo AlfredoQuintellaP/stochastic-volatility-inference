@@ -483,7 +483,7 @@ The function $\xi\mapsto\widehat\ell(\psi(\xi))$ is random and a numerical optim
 1. **Fresh random numbers at every evaluation** add noise of standard deviation $\tau$ to every value. The remedy is common random numbers (CRN): fix all the random inputs of the filter (the initial normals, the $z_t^{(i)}$ and the uniforms of the resampling) once and reuse them at every $\psi$. The estimate $\widehat\ell(\psi)$ is then a deterministic function of $\psi$.
 2. **Even with CRN, multinomial and systematic resampling make $\widehat\ell$ discontinuous.** Multinomial resampling picks particle $j$ when the uniform $u$ falls in the interval $(C_{j-1},C_j]$, so the selected index is a step function of the weights, hence of $\psi$. A small change of $\psi$ makes a different particle be copied, and $\widehat\ell$ jumps. Continuous resampling replaces the step by the linear interpolation of section 2.4, which varies continuously with $\psi$.
 
-The paper's solution is exactly fixed seed + continuous resampling: the first removes the noise between evaluations and the second removes the jumps, so that $\widehat\ell(\psi)$ becomes a smooth function that a standard optimizer can handle. The price is that continuous resampling is slightly biased, which is harmless for optimization but not for PMMH (section 4.3).
+The paper's solution is exactly fixed seed + continuous resampling: the first removes the noise between evaluations and the second removes the jumps, so that \(\widehat\ell(\psi)\) becomes a smooth function that a standard optimizer can handle. The price is that continuous resampling is slightly biased, which is harmless for optimization but not for PMMH (section 4.3).
 
 ### 3.3 An exact reference: the grid filter
 
