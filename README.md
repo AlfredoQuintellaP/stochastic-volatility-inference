@@ -471,7 +471,7 @@ $$
 To enforce $|\phi|<1$ and $\sigma_\eta^2>0$, and because the paper does the same following Harvey and Shephard, we optimize over the unconstrained vector
 
 $$
-\xi=\big(c,\ a,\ \alpha,\ \gamma_1,\ \gamma_2,\ s\big),\qquad c=\mu(1-\phi),\quad a=\operatorname{atanh}\phi,\quad s=\log\sigma_\eta^2 ,
+\xi=\big(c,\ a,\ \alpha,\ \gamma_1,\ \gamma_2,\ s\big),\qquad c=\mu(1-\phi),\quad a=\mathrm{atanh}\phi,\quad s=\log\sigma_\eta^2 ,
 $$
 
 with the inverse map $\mu=c/(1-\phi)$, $\phi=\tanh a$, $\sigma_\eta^2=e^s$.
