@@ -285,86 +285,232 @@ What we see:
 
 -------------------------------
 
-## Bootstrap Particle Filter
+## Alternative estimation methods: bootstrap particle filter + ML and PMMH
 
-As seen, if we solve for $p(y_{1:T}\mid\psi) =\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}$ we can work our way with the MLE estimator. One possible method is the particle filter, where in basic words we work with a big number of hipotesis (particles) and look which of them are more plausible. After that we can give more weight to more compatile hipotesis and see wich particles to continue using.
-For a bootstrap particle filter we use the transintion equation of the model to produce the particles. This basically says that, given that the proposal distribution is $q$, we have:
+This part of the project asks: *given that the ABC filter-ML of the paper is one way to estimate the TGA-SV model, what happens if we use other estimators on the same model and the same data?* We study two of them, both built on a standard (bootstrap) particle filter
 
-$$
-q(x_t|x_{t-1},y_t)=p(x_t|x_{t-1}).
-$$
-
-### How a filter rate each particle?
-
-Let's say we have a particle $h_t^{(i)}$. It's going to represent the hipotesis for the volatility in the day $t$. With the basic equations of the GA-SV models:
+Here, $\psi=(\mu,\phi,\theta,\sigma_\eta^2)$ is the full parameter vector, with $\theta=(\alpha,\gamma_1,\gamma_2)$ the parameters of $f$. (In the code, the variable called `theta` is the *whole* vector $\psi=(\mu,\phi,\alpha,\gamma_1,\gamma_2,\sigma_\eta^2)$.) The model, as we have seen, is
 
 $$
-\epsilon_t^{(i)}=y_t e^{-h_t^{(i)}/2}
+y_t=e^{h_t/2}\epsilon_t,\qquad
+h_{t+1}=\mu+\phi(h_t-\mu)+f(\epsilon_t;\theta)+\eta_t,\qquad \eta_t\sim\mathcal N(0,\sigma_\eta^2),
 $$
 
-and using a change of variables in the density of probability of the distribution of returns:
+with $f(\epsilon;\theta)=\alpha\mathbb 1(\epsilon<0)+\gamma_1\epsilon+\gamma_2(|\epsilon|-E|\epsilon|)$, $\epsilon_t$ i.i.d. with density $p_\epsilon$ (Normal or standardized GED), independent of $\eta_t$. Here $y_{1:T}$ is observed and $h_{1:T}$ is not. We write $m(h,\epsilon)=\mu+\phi(h-\mu)+f(\epsilon;\theta)$.
+
+---
+
+## 1. The state-space form and the likelihood
+
+### 1.1 The observation density and the transition
+
+The key observation of this part is that, if we know the pair $(h_t,y_t)$, then **the shock is known**:
 
 $$
-p(y_t\mid h_t,\psi)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2} 
+\epsilon_t=y_te^{-h_t/2}.
 $$
 
-where the second factor is the Jacobian of the transformation between $y_t$ and $\epsilon_t$ and $p_\epsilon$ is the assumed distribution of $\epsilon_t$.
-
-With this we have the basic means to rate each particle, seeing how close they are to the expected distribution.
-
-### Weights and resampling
-
-Each particle gets a weight proportional to the probability of observing the return we actually had:
+Consider the joint density of $(y_t,h_{t+1})$ given $h_t$. Since $(\epsilon_t,\eta_t)$ are independent of each other and of the past, and $(\epsilon_t,\eta_t)\mapsto(y_t,h_{t+1})$ is a one-to-one map for fixed $h_t$ (first $\epsilon_t=y_te^{-h_t/2}$, then $\eta_t=h_{t+1}-m(h_t,\epsilon_t)$, with Jacobian determinant $e^{h_t/2}\cdot1$), the change-of-variables formula gives
 
 $$
-w_t^{(i)}\propto p(y_t\mid h_t^{(i)},\psi).
+p(y_t,h_{t+1}\mid h_t)=\underbrace{p_\epsilon\!\left(y_te^{-h_t/2}\right)e^{-h_t/2}}_{p(y_t\mid h_t)}\;\cdot\;
+\underbrace{\mathcal N\!\Big(h_{t+1};\,m\big(h_t,\,y_te^{-h_t/2}\big),\,\sigma_\eta^2\Big)}_{g(h_{t+1}\mid h_t,y_t)} .
+\tag{1}
 $$
 
-after normalizing the weights:
+Integrating (1) over $h_{t+1}$ gives the first factor; dividing (1) by it gives the second. Both are available in closed form:
+
+* **observation density** $p(y_t\mid h_t)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2}$ (the factor $e^{-h_t/2}$ is the Jacobian of $\epsilon_t\mapsto y_t$);
+* **transition** $g(h_{t+1}\mid h_t,y_t)=\mathcal N\big(\mu+\phi(h_t-\mu)+f(y_te^{-h_t/2};\theta),\ \sigma_\eta^2\big)$.
+
+The unusual feature, compared with a textbook SV model, is that the transition depends on the current observation $y_t$ (this is the leverage mechanism: yesterday's return moves today's volatility). This is harmless for a particle filter, because when we move the particles from $t$ to $t+1$ we already know $y_t$. Using (1) at every date, the joint density of states and observations is
 
 $$
-\widetilde w_t^{(i)}=\frac{w_t^{(i)}}{\sum_{j=1}^N w_t^{(j)}}.
+p(h_{1:T},y_{1:T}\mid\psi)=p(h_1\mid\psi)\prod_{t=1}^{T}p(y_t\mid h_t,\psi)\prod_{t=1}^{T-1}g(h_{t+1}\mid h_t,y_t,\psi).
+\tag{2}
 $$
 
-As expected, particles with bigger weights are more compatible to the data.
+### 1.2 The likelihood, and why it is hard
 
-But, if we continue to update the weights without any intervention, some particles are going to concentrate almost all the probability while the other will have almost null weight. For this reason, we do something called resampling, where we select again $N$ particles, giving preference to the ones with bigger weight. After the resampling, all have the same weight.
-
-### Going to the next day
-
-In GA-SV, the transintion equation is given by:
+The likelihood integrates the hidden path out of (2):
 
 $$
-h_{t+1}=\mu+\phi(h_t-\mu)+f(\epsilon_t;\theta)+\eta_t.
+L(\psi)=p(y_{1:T}\mid\psi)=\int p(h_{1:T},y_{1:T}\mid\psi)\,dh_{1:T},
 $$
 
-where we only need to produce a new inovation of volatility now:
+a $T$-dimensional integral (here $T=500$) with no closed form. The standard way to attack it is the prediction-error decomposition:
 
 $$
-\eta_t^{(i)}\sim\mathcal N(0,\sigma_\eta^2).
+L(\psi)=\prod_{t=1}^{T}p(y_t\mid y_{1:t-1},\psi),\qquad
+p(y_t\mid y_{1:t-1})=\int p(y_t\mid h_t)\,p(h_t\mid y_{1:t-1})\,dh_t .
+\tag{3}
 $$
 
-And now we can move forward to the next day $(t)$ using the transintion equation.
-
-### MLE and finishing the estimation
-
-Our main objective was to estimate $\psi=(\mu,\phi,\theta,\sigma_\eta^2)$, for that we would like to maximize our marginal likelihood $L(\psi)=p(y_{1:T}\mid\psi)$, wich achives the integral of all posible trajectories of volatility $p(y_{1:T}\mid\psi)=\int p(y_{1:T},h_{1:T}\mid\psi)\,dh_{1:T}$. 
-Now that we can aproximate for each instant $t$ the predictive density of the observation $p(y_t|y_{1:t-1},\psi)$, if each particle have equal weight before observing $y_t$, one estimation of this density is:
+and the filtering recursions that produce $p(h_t\mid y_{1:t-1})$, one date at a time:
 
 $$
-\widehat p(y_t\mid y_{1:t-1},\psi)=\frac{1}{N}\sum_{i=1}^{N}p(y_t\mid h_t^{(i)},\psi)
+\begin{aligned}
+\text{update:}\quad & p(h_t\mid y_{1:t})=\frac{p(y_t\mid h_t)\,p(h_t\mid y_{1:t-1})}{p(y_t\mid y_{1:t-1})},\\[2pt]
+\text{prediction:}\quad & p(h_{t+1}\mid y_{1:t})=\int g(h_{t+1}\mid h_t,y_t)\,p(h_t\mid y_{1:t})\,dh_t .
+\end{aligned}
+\tag{4}
 $$
 
-which is basically the average of the individual likelihoods of the particles. Since the likelihood can be broken down in predictive densinities:
+In a linear Gaussian model these integrals are Kalman-filter formulas. Here $f$ is nonlinear in $\epsilon_t=y_te^{-h_t/2}$, so $g$ is not linear in $h_t$ and neither integral has a closed form. A particle filter approximates the two distributions in (4) by a cloud of $N$ weighted points.
+
+### 1.3 Why this is different from the state used in the paper
+
+The paper takes as state $x_t=(h_{t+1},h_t)$, so that $\epsilon_t$ is "part of the dynamics". Then the observation density needed is
 
 $$
-p(y_{1:T}\mid\psi)=\prod_{t=1}^{T}p(y_t\mid y_{1:t-1},\psi),
+p(y_t\mid h_{t+1},h_t)=\frac{p(y_t,h_{t+1}\mid h_t)}{p(h_{t+1}\mid h_t)}
+=\frac{p_\epsilon(\epsilon_t)e^{-h_t/2}\,\mathcal N(h_{t+1};m(h_t,\epsilon_t),\sigma_\eta^2)}{\displaystyle\int p_\epsilon(e)\,\mathcal N\big(h_{t+1};m(h_t,e),\sigma_\eta^2\big)\,de},
 $$
 
-wich we can aproximate wich the results of the particle filters and use in log-likelihood as:
+and the denominator is an integral over $\epsilon$ that has no closed form (because of $f$). Without $f(y_t\mid x_t)$ a standard particle filter cannot weight its particles. The ABC filter works around this: it only needs to simulate $\tilde y_t$ from the model, and it replaces the missing density by a kernel density estimate (section 5). Our alternative state $h_t$ avoids that integral, because the transition conditions on $y_t$ and (1) factorizes into two closed-form densities. The price is requirement R: we must be able to evaluate $p_\epsilon$ (true for the Normal and the GED).
+
+---
+
+## 2. The bootstrap particle filter
+
+### 2.1 One step as importance sampling
+
+Suppose that at date $t$ we have $N$ equally weighted particles $h_t^{(1)},\dots,h_t^{(N)}$ that approximate the predictive distribution $p(h_t\mid y_{1:t-1})$. Then (3) is an expectation of $p(y_t\mid h_t)$ under that distribution, which we estimate by the sample mean
 
 $$
-\widehat\ell(\psi)=\sum_{t=1}^{T}\log\widehat p(y_t\mid y_{1:t-1},\psi)
+\widehat p(y_t\mid y_{1:t-1})=\frac1N\sum_{i=1}^{N}w_t^{(i)},\qquad w_t^{(i)}=p\big(y_t\mid h_t^{(i)}\big).
+\tag{5}
 $$
 
-This is in the case where we do a resampling after each step. If in other way we don't do it, we would have different weights and would get a weighted sum.
+The weight of a particle says how well that hypothesis for $h_t$ explains the return $y_t$: a particle with $h_t$ very small cannot explain a huge $|y_t|$ (its $\epsilon^{(i)}=y_te^{-h^{(i)}/2}$ is far in the tail), so its weight is tiny. The weighted cloud $\{(h_t^{(i)},W_t^{(i)})\}$, with $W_t^{(i)}=w_t^{(i)}/\sum_jw_t^{(j)}$, approximates the filtering distribution $p(h_t\mid y_{1:t})$ of the update in (4).
+
+### 2.2 The full algorithm
+
+Bootstrap means that the proposal for the next particle is the transition itself, $q(h_{t+1}\mid h_t,y_t)=g(h_{t+1}\mid h_t,y_t)$. (Note that this is the transition given $y_t$, as in (1), it is not the unconditional transition of the usual SV model.) Then the incremental importance weight is exactly the observation density.
+
+1. **Initialize.** Draw $h_1^{(i)}\sim p(h_1)$, $i=1,\dots,N$ (section 2.5).
+2. **For $t=1,\dots,T$:**
+   1. *Weight:* $\epsilon_t^{(i)}=y_te^{-h_t^{(i)}/2}$, $w_t^{(i)}=p_\epsilon(\epsilon_t^{(i)})e^{-h_t^{(i)}/2}$.
+   2. *Likelihood increment:* $\widehat p_t=\frac1N\sum_iw_t^{(i)}$, as in (5).
+   3. *Resample:* draw $N$ particles $\tilde h_t^{(i)}$ from the weighted cloud $\{(h_t^{(i)},W_t^{(i)})\}$ (section 2.4); now all particles have equal weight $1/N$.
+   4. *Propagate:* $h_{t+1}^{(i)}=\mu+\phi(\tilde h_t^{(i)}-\mu)+f\big(y_te^{-\tilde h_t^{(i)}/2};\theta\big)+\sigma_\eta z_t^{(i)}$, $z_t^{(i)}\sim\mathcal N(0,1)$.
+3. **Output:** $\widehat\ell(\psi)=\sum_{t=1}^{T}\log\widehat p_t$ and $\widehat L(\psi)=\prod_t\widehat p_t$.
+
+At step 2.4 the shock used in $f$ is *not* freshly drawn: it is $\epsilon=y_te^{-\tilde h_t^{(i)}/2}$, the one implied by the observed return and the particle. The only new randomness is $z_t^{(i)}$ (the volatility innovation $\eta_t$).
+
+### 2.3 The likelihood estimate is unbiased
+
+**Claim.** For multinomial (or systematic) resampling, $E[\widehat L(\psi)]=L(\psi)$.
+
+*Proof sketch.* Let $\gamma_t(dh)=p(h_t=dh,\,y_{1:t-1})$ be the unnormalized predictive measure and $\widehat\gamma_t^N=\big(\prod_{s<t}\widehat p_s\big)\frac1N\sum_i\delta_{h_t^{(i)}}$ its particle approximation. We show $E[\widehat\gamma_t^N(\varphi)]=\gamma_t(\varphi)$ for every bounded $\varphi$, by induction on $t$.
+
+Fix $\varphi$ and write $P\varphi(h_t)=E[\varphi(h_{t+1})\mid h_t,y_t]$. Conditional on the particles at date $t$, the resampled-and-propagated particles have conditional mean $\sum_jW_t^{(j)}P\varphi(h_t^{(j)})$ (this is where unbiased resampling is used). Hence
+
+$$
+E\!\left[\widehat\gamma_{t+1}^N(\varphi)\,\Big|\,\mathcal F_t\right]
+=\Big(\prod_{s<t}\widehat p_s\Big)\Big(\tfrac1N\textstyle\sum_iw_t^{(i)}\Big)\sum_jW_t^{(j)}P\varphi(h_t^{(j)})
+=\widehat\gamma_t^N\big(w_t\,P\varphi\big).
+$$
+
+Taking expectations and using the induction hypothesis, $E[\widehat\gamma_{t+1}^N(\varphi)]=\gamma_t(p(y_t\mid\cdot)\,P\varphi)=\gamma_{t+1}(\varphi)$. Taking $\varphi\equiv1$ at date $T+1$ gives $E[\widehat L]=\gamma_{T+1}(1)=p(y_{1:T})=L$. $\square$
+
+Two consequences matter for the rest of the project.
+
+* The likelihood estimate is unbiased, but the log-likelihood estimate is not. By Jensen, $E[\log\widehat L]\le\log L$. If $\widehat L/L$ is approximately log-normal with $E[\widehat L/L]=1$ and $\operatorname{Var}[\log\widehat L]=\tau^2$, then $E[\log\widehat L]\approx\log L-\tau^2/2$. The bias is of the order of the noise variance.
+* The noise $\tau^2$ grows with $T$ (roughly linearly) and falls like $1/N$, so the number of particles required for a given accuracy grows with the sample size.
+
+### 2.4 Degeneracy, effective sample size and resampling schemes
+
+Without resampling, the weights multiply from date to date, $W_t\propto W_{t-1}w_t$ and after a few dates one particle carries almost all the mass (weight degeneracy). The **effective sample size**
+
+$$
+\mathrm{ESS}_t=\frac{1}{\sum_i\big(W_t^{(i)}\big)^2}\in[1,N]
+$$
+
+equals $N$ for equal weights and $1$ when one particle has all the weight, it drops when $y_t$ is an outlier for most hypotheses. Resampling every date, as above, resets the weights to $1/N$ and gives (5) directly. Three schemes are used:
+
+* **Multinomial:** $N$ independent draws from $\{(h^{(i)},W^{(i)})\}$. Unbiased, the noisiest.
+* **Systematic:** one uniform $U\sim\mathcal U(0,1)$ and the $N$ equally spaced points $(k-1+U)/N$ compared with the cumulative weights. Unbiased, less noisy.
+* **Continuous** (Malik and Pitt, 2011; used by the paper): sort the particles, $h_{(1)}\le\dots\le h_{(N)}$, with normalized weights $W_{(i)}$ and cumulative sums $C_i=\sum_{j\le i}W_{(j)}$. Define the knots $\kappa_i=C_i-W_{(i)}/2$ and set the new particles to the **linear interpolation**
+
+$$
+\tilde h^{(k)}=\mathrm{interp}\big(u_k;\ \kappa,\ h_{(\cdot)}\big),\qquad u_k=\frac{k-1+U_k}{N}.
+$$
+
+  The new particles are no longer copies of old ones. This matters for maximization.
+
+### 2.5 The initial distribution
+
+The model does not specify $p(h_1)$. We use the Gaussian with the stationary mean and variance of $h_t$. Since $h_{t+1}-\mu=\phi(h_t-\mu)+u_t$ with $u_t=f(\epsilon_t)+\eta_t$ i.i.d., $h_t$ is an AR(1) and
+
+$$
+E[h]=\mu+\frac{E[f]}{1-\phi},\qquad \mathrm{Var}[h]=\frac{\mathrm{Var}[f]+\sigma_\eta^2}{1-\phi^2}.
+$$
+
+For a symmetric $\epsilon$ with $m_1=E|\epsilon|$ (so $E[\mathbb 1(\epsilon<0)]=\tfrac12$, $\mathrm{Cov}(\mathbb 1(\epsilon<0),\epsilon)=-m_1/2$, $\mathrm{Cov}(\mathbb 1(\epsilon<0),|\epsilon|)=0$, $\mathrm{Var}|\epsilon|=1-m_1^2$):
+
+$$
+E[f]=\frac\alpha2,\qquad
+\mathrm{Var}[f]=\frac{\alpha^2}4+\gamma_1^2+\gamma_2^2(1-m_1^2)-\alpha\gamma_1m_1 .
+$$
+
+Therefore $\mu$ is not the mean of $h_t$ when $\alpha\ne0$: the threshold shifts the average level of log-volatility by $\frac{\alpha/2}{1-\phi}$ (with the paper's values, $0.035/0.02=1.75$). This reappears in section 4.3, because it is the reason why $\mu$ and $\alpha$ cannot be identified separately.
+
+The true law of $h_1$ is not exactly Gaussian, but the effect of this approximation fades quickly with $t$.
+
+---
+
+## 3. Maximum likelihood with the particle filter
+
+### 3.1 The estimator
+
+$$
+\widehat\psi=\arg\max_\psi\ \widehat\ell(\psi),\qquad \widehat\ell(\psi)=\sum_{t=1}^T\log\widehat p_t(\psi).
+$$
+
+To enforce $|\phi|<1$ and $\sigma_\eta^2>0$, and because the paper does the same following Harvey and Shephard, we optimize over the unconstrained vector
+
+$$
+\xi=\big(c,\ a,\ \alpha,\ \gamma_1,\ \gamma_2,\ s\big),\qquad c=\mu(1-\phi),\quad a=\operatorname{atanh}\phi,\quad s=\log\sigma_\eta^2 ,
+$$
+
+with the inverse map $\mu=c/(1-\phi)$, $\phi=\tanh a$, $\sigma_\eta^2=e^s$.
+
+### 3.2 Why the objective is delicate: noise and discontinuity
+
+The function $\xi\mapsto\widehat\ell(\psi(\xi))$ is random and a numerical optimizer treats every bump as a feature. Two separate problems appear.
+
+1. **Fresh random numbers at every evaluation** add noise of standard deviation $\tau$ to every value. The remedy is common random numbers (CRN): fix all the random inputs of the filter (the initial normals, the $z_t^{(i)}$ and the uniforms of the resampling) once and reuse them at every $\psi$. The estimate $\widehat\ell(\psi)$ is then a deterministic function of $\psi$.
+2. **Even with CRN, multinomial and systematic resampling make $\widehat\ell$ discontinuous.** Multinomial resampling picks particle $j$ when the uniform $u$ falls in the interval $(C_{j-1},C_j]$, so the selected index is a step function of the weights, hence of $\psi$. A small change of $\psi$ makes a different particle be copied, and $\widehat\ell$ jumps. Continuous resampling replaces the step by the linear interpolation of section 2.4, which varies continuously with $\psi$.
+
+The paper's solution is exactly fixed seed + continuous resampling: the first removes the noise between evaluations and the second removes the jumps, so that $\widehat\ell(\psi)$ becomes a smooth function that a standard optimizer can handle. The price is that continuous resampling is slightly biased, which is harmless for optimization but not for PMMH (section 4.3).
+
+### 3.3 An exact reference: the grid filter
+
+Because the state $h_t$ is one-dimensional, the recursions (3)-(4) can be solved numerically with no Monte Carlo noise. Discretize $h$ on a grid $h_1<\dots<h_M$ with trapezoidal weights $a_k$ and let $\pi_t(k)$ be the predictive mass at $h_k$. Then
+
+$$
+\widehat p_t=\sum_{k}a_k\,p(y_t\mid h_k)\,\pi_t(k),\qquad
+\pi_{t+1}(l)\propto\sum_{k}a_k\,g(h_l\mid h_k,y_t)\,p(y_t\mid h_k)\,\pi_t(k),
+$$
+
+at cost $O(TM^2)$. This is not an option for the paper's two-dimensional state and it gives a ground truth against which the particle filter can be judged: its unbiasedness (section 2.3), its noise, and the likelihood of any estimate.
+
+### 3.4 Standard errors
+
+At the optimum, the (numerical) Hessian $H=-\nabla^2_\xi\widehat\ell(\widehat\xi)$ estimates the observed information, and the asymptotic covariance of $\widehat\xi$ is $H^{-1}$. By the delta method,
+
+$$
+\widehat{\mathrm{Cov}}(\widehat\psi)=J\,H^{-1}J^{\top},\qquad J=\frac{\partial\psi}{\partial\xi}\Big|_{\widehat\xi}.
+$$
+
+$H$ must be positive definite at a maximum (a necessary condition). Condigtion: $H$ is a finite difference of a noisy function with step $\delta$, so noise of size $\tau$ in $\widehat\ell$ becomes noise of order $\tau/\delta^2$ in $H$. The interval $\widehat\psi\pm1.96\,\mathrm{se}$ relies on a quadratic approximation of the likelihood, which is poor when the likelihood is flat or skewed.
+
+### 3.5 Known weaknesses
+(i) Weak identification: it is a property of the model and the sample size, not of the algorithm; the exact grid likelihood is also flat in those directions. 
+(ii) Optimizer's curse: the maximum of a noisy function is biased upward, so the particle-filter value at $\widehat\psi$ is expected to exceed the exact value. 
+(iii) Sensitivity to the smoothness of the objective (section 3.2).
+(iv) The Hessian standard errors are only a local quadratic summary.
+
+---
+
