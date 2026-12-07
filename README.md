@@ -304,7 +304,7 @@ with $f(\epsilon;\theta)=\alpha\mathbb{1}(\epsilon<0)+\gamma_1\epsilon+\gamma_2(
 
 ### 1.1 The observation density and the transition
 
-The key observation of this part is that, if we know the pair $(h_t,y_t)$, then **the shock is known**:
+The key observation of this part is that, if we know the pair $(h_t,y_t)$, then the shock is known:
 
 $$
 \epsilon_t=y_te^{-h_t/2}.
@@ -318,9 +318,9 @@ p(y_t,h_{t+1}\mid h_t)=\underbrace{p_\epsilon\left(y_te^{-h_t/2}\right)e^{-h_t/2
 \tag{1}
 $$
 
-Integrating (1) over $h_{t+1}$ gives the first factor; dividing (1) by it gives the second. Both are available in closed form:
+Integrating (1) over $h_{t+1}$ gives the first factor. Dividing (1) by it gives the second. Both are available in closed form:
 
-* **observation density** $p(y_t\mid h_t)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2}$ (the factor $e^{-h_t/2}$ is the Jacobian of $\epsilon_t\mapsto y_t$);
+* **observation density** $p(y_t\mid h_t)=p_\epsilon(y_te^{-h_t/2})e^{-h_t/2}$ (the factor $e^{-h_t/2}$ is the Jacobian of $\epsilon_t\mapsto y_t$).
 * **transition** $g(h_{t+1}\mid h_t,y_t)=\mathcal{N}\big(\mu+\phi(h_t-\mu)+f(y_te^{-h_t/2};\theta),\ \sigma_\eta^2\big)$.
 
 The unusual feature, compared with a textbook SV model, is that the transition depends on the current observation $y_t$ (this is the leverage mechanism: yesterday's return moves today's volatility). This is harmless for a particle filter, because when we move the particles from $t$ to $t+1$ we already know $y_t$. Using (1) at every date, the joint density of states and observations is
@@ -392,7 +392,7 @@ Bootstrap means that the proposal for the next particle is the transition itself
 2. **For $t=1,\dots,T$:**
    1. Weight: $\epsilon_t^{(i)}=y_te^{-h_t^{(i)}/2}$, $w_t^{(i)}=p_\epsilon(\epsilon_t^{(i)})e^{-h_t^{(i)}/2}$.
    2. Likelihood increment: $\widehat p_t=\frac1N\sum_iw_t^{(i)}$, as in (5).
-   3. Resample: draw $N$ particles $\tilde h_t^{(i)}$ from the weighted cloud $\lbrace (h_t^{(i)},W_t^{(i)})\rbrace$ (section 2.4); now all particles have equal weight $1/N$.
+   3. Resample: draw $N$ particles $\tilde h_t^{(i)}$ from the weighted cloud $\lbrace (h_t^{(i)},W_t^{(i)})\rbrace$ (section 2.4). Now all particles have equal weight $1/N$.
    4. Propagate: $h_{t+1}^{(i)}=\mu+\phi(\tilde h_t^{(i)}-\mu)+f\big(y_te^{-\tilde h_t^{(i)}/2};\theta\big)+\sigma_\eta z_t^{(i)}$, $z_t^{(i)}\sim\mathcal{N}(0,1)$.
 3. **Output:** $\widehat\ell(\psi)=\sum_{t=1}^{T}\log\widehat p_t$ and $\widehat L(\psi)=\prod_t\widehat p_t$.
 
@@ -421,7 +421,7 @@ Two consequences matter for the rest of the project.
 
 ### 2.4 Degeneracy, effective sample size and resampling schemes
 
-Without resampling, the weights multiply from date to date, $W_t\propto W_{t-1}w_t$ and after a few dates one particle carries almost all the mass (weight degeneracy). The **effective sample size**
+Without resampling, the weights multiply from date to date, $W_t\propto W_{t-1}w_t$ and after a few dates one particle carries almost all the mass (weight degeneracy). The effective sample size
 
 $$
 \mathrm{ESS}_t=\frac{1}{\sum_i\big(W_t^{(i)}\big)^2}\in[1,N]
@@ -431,7 +431,7 @@ equals $N$ for equal weights and $1$ when one particle has all the weight, it dr
 
 * **Multinomial:** $N$ independent draws from $\lbrace (h^{(i)},W^{(i)})\rbrace$. Unbiased, the noisiest.
 * **Systematic:** one uniform $U\sim\mathcal{U}(0,1)$ and the $N$ equally spaced points $(k-1+U)/N$ compared with the cumulative weights. Unbiased, less noisy.
-* **Continuous** (Malik and Pitt, 2011; used by the paper): sort the particles, $h_{(1)}\le\dots\le h_{(N)}$, with normalized weights $W_{(i)}$ and cumulative sums $C_i=\sum_{j\le i}W_{(j)}$. Define the knots $\kappa_i=C_i-W_{(i)}/2$ and set the new particles to the **linear interpolation**
+* **Continuous** (Malik and Pitt, 2011, used by the paper): sort the particles, $h_{(1)}\le\dots\le h_{(N)}$, with normalized weights $W_{(i)}$ and cumulative sums $C_i=\sum_{j\le i}W_{(j)}$. Define the knots $\kappa_i=C_i-W_{(i)}/2$ and set the new particles to the linear interpolation
 
   $$
   \tilde h^{(k)}=\mathrm{interp}\big(u_k;\ \kappa,\ h_{(\cdot)}\big),\qquad u_k=\frac{k-1+U_k}{N}.
@@ -480,8 +480,8 @@ with the inverse map $\mu=c/(1-\phi)$, $\phi=\tanh a$, $\sigma_\eta^2=e^s$.
 
 The function $\xi\mapsto\widehat\ell(\psi(\xi))$ is random and a numerical optimizer treats every bump as a feature. Two separate problems appear.
 
-1. **Fresh random numbers at every evaluation** add noise of standard deviation $\tau$ to every value. The remedy is common random numbers (CRN): fix all the random inputs of the filter (the initial normals, the $z_t^{(i)}$ and the uniforms of the resampling) once and reuse them at every $\psi$. The estimate $\widehat\ell(\psi)$ is then a deterministic function of $\psi$.
-2. **Even with CRN, multinomial and systematic resampling make $\widehat\ell$ discontinuous.** Multinomial resampling picks particle $j$ when the uniform $u$ falls in the interval $(C_{j-1},C_j]$, so the selected index is a step function of the weights, hence of $\psi$. A small change of $\psi$ makes a different particle be copied, and $\widehat\ell$ jumps. Continuous resampling replaces the step by the linear interpolation of section 2.4, which varies continuously with $\psi$.
+1. Fresh random numbers at every evaluation add noise of standard deviation $\tau$ to every value. The remedy is common random numbers (CRN): fix all the random inputs of the filter (the initial normals, the $z_t^{(i)}$ and the uniforms of the resampling) once and reuse them at every $\psi$. The estimate $\widehat\ell(\psi)$ is then a deterministic function of $\psi$.
+2. Even with CRN, multinomial and systematic resampling make $\widehat\ell$ discontinuous. Multinomial resampling picks particle $j$ when the uniform $u$ falls in the interval $(C_{j-1},C_j]$, so the selected index is a step function of the weights, hence of $\psi$. A small change of $\psi$ makes a different particle be copied, and $\widehat\ell$ jumps. Continuous resampling replaces the step by the linear interpolation of section 2.4, which varies continuously with $\psi$.
 
 The paper's solution is exactly fixed seed + continuous resampling: the first removes the noise between evaluations and the second removes the jumps, so that $\widehat\ell(\psi)$ becomes a smooth function that a standard optimizer can handle. The price is that continuous resampling is slightly biased, which is harmless for optimization but not for PMMH (section 4.3).
 
@@ -508,9 +508,143 @@ $H$ must be positive definite at a maximum (a necessary condition). Caution: $H$
 
 ### 3.5 Known weaknesses
 
-(i) Weak identification: it is a property of the model and the sample size, not of the algorithm; the exact grid likelihood is also flat in those directions.
+(i) Weak identification: it is a property of the model and the sample size, not of the algorithm. The exact grid likelihood is also flat in those directions.
 (ii) Optimizer's curse: the maximum of a noisy function is biased upward, so the particle-filter value at $\widehat\psi$ is expected to exceed the exact value.
 (iii) Sensitivity to the smoothness of the objective (section 3.2).
 (iv) The Hessian standard errors are only a local quadratic summary.
 
 ---
+
+## 4. PMMH: a Bayesian alternative
+
+### 4.1 Posterior and priors
+
+Instead of one value of $\psi$, we want the posterior
+
+$$
+p(\psi\mid y_{1:T})=\frac{L(\psi)\,\pi(\psi)}{p(y_{1:T})}\ \propto\ L(\psi)\,\pi(\psi),
+$$
+
+which says which values of the parameters remain plausible after seeing the returns. The priors are weakly informative:
+
+| parameter | prior |
+|---|---|
+| $\mu$ | $\mathcal{N}(0,3^2)$ |
+| $\phi$ | $\mathcal{U}(-1,1)$ |
+| $\alpha,\gamma_1,\gamma_2$ | $\mathcal{N}(0,0.5^2)$ each |
+| $\sigma_\eta^2$ | Inverse-Gamma$(2,\,0.1)$ |
+
+The sampler moves in $\xi$ of section 3.1. The density of $\xi$ is $\pi(\psi(\xi))\,\lvert\det\partial\psi/\partial\xi\rvert$. Since $\mu=c/(1-\phi)$ depends on $(c,a)$, $\phi=\tanh a$ and $\sigma_\eta^2=e^s$, the Jacobian matrix is triangular and
+
+$$
+\left|\frac{\partial\psi}{\partial\xi}\right|=\frac{1}{1-\phi}\cdot(1-\phi^2)\cdot\sigma_\eta^2=(1+\phi)\,\sigma_\eta^2 .
+$$
+
+### 4.2 Metropolis-Hastings, and what is missing
+
+Metropolis-Hastings proposes $\psi'\sim q(\cdot\mid\psi)$ and accepts with probability
+
+$$
+\alpha_{\mathrm{MH}}=\min\left\lbrace 1,\ \frac{L(\psi')\,\pi(\psi')\,q(\psi\mid\psi')}{L(\psi)\,\pi(\psi)\,q(\psi'\mid\psi)}\right\rbrace.
+$$
+
+It needs $L(\psi)$ at every proposal, and we do not have it. The idea of Andrieu, Doucet and Holenstein (2010) is to put the particle-filter estimate in its place, in a way that keeps the exact posterior as the limit.
+
+### 4.3 The pseudo-marginal argument
+
+Let $\mathbf{u}$ denote all the random numbers used by the filter, with density $p(\mathbf{u})$, and write $\widehat L(\psi,\mathbf{u})$ for the resulting estimate. Unbiasedness says $\int\widehat L(\psi,\mathbf{u})\,p(\mathbf{u})\,d\mathbf{u}=L(\psi)$. Define the extended target on $(\psi,\mathbf{u})$:
+
+$$
+\widetilde\pi(\psi,\mathbf{u})=\frac{\pi(\psi)\,\widehat L(\psi,\mathbf{u})\,p(\mathbf{u})}{p(y_{1:T})}.
+$$
+
+Its marginal in $\psi$ is
+
+$$
+\int\widetilde\pi(\psi,\mathbf{u})\,d\mathbf{u}=\frac{\pi(\psi)L(\psi)}{p(y_{1:T})}=p(\psi\mid y_{1:T}),
+$$
+
+the exact posterior, whatever $N$ is. Run ordinary Metropolis-Hastings on $(\psi,\mathbf{u})$ with proposal $q(\psi'\mid\psi)\,p(\mathbf{u}')$ (a new $\psi'$ and fresh random numbers). The $p(\mathbf{u})$ factors cancel and the acceptance probability is
+
+$$
+\alpha_{\mathrm{PM}}=\min\left\lbrace 1,\ \frac{\pi(\psi')\,\widehat L(\psi',\mathbf{u}')\,q(\psi\mid\psi')}{\pi(\psi)\,\widehat L(\psi,\mathbf{u})\,q(\psi'\mid\psi)}\right\rbrace.
+$$
+
+Two practical rules follow from the derivation.
+
+* **The estimate $\widehat L(\psi,\mathbf{u})$ attached to the current state is part of the state: it is stored and reused, never recomputed.** Recomputing it would change the target.
+* $\widehat L$ must be unbiased, so we use systematic resampling in PMMH (the smooth continuous resampling that helps the optimizer is slightly biased).
+
+### 4.4 The algorithm
+
+Start from $\xi^{(0)}$ and compute $\widehat\ell^{(0)}$ with a filter run. For $k=1,2,\dots$:
+
+1. Propose $\xi'=\xi^{(k-1)}+Lz$, $z\sim\mathcal{N}(0,I)$, with $LL^\top=\Sigma$ (random walk, symmetric $\Rightarrow q$ cancels).
+2. Run a filter at $\psi(\xi')$ with fresh random numbers and get $\widehat\ell'$.
+3. With $\log r=\big[\widehat\ell'+\log\pi(\xi')\big]-\big[\widehat\ell^{(k-1)}+\log\pi(\xi^{(k-1)})\big]$, accept if $\log U<\log r$, $U\sim\mathcal{U}(0,1)$: then $(\xi^{(k)},\widehat\ell^{(k)})=(\xi',\widehat\ell')$. Otherwise keep $(\xi^{(k-1)},\widehat\ell^{(k-1)})$ (including the old estimate).
+
+### 4.5 Tuning and diagnostics
+
+**Number of particles.** If $\widehat\ell$ is too noisy, a lucky overestimate at the current state makes almost every later proposal be rejected and the chain sticks. If $N$ is large, each iteration is slow. The literature (Pitt et al., 2012, and Doucet et al., 2015) recommends choosing $N$ so that $\mathrm{sd}(\log\widehat L)$ is of order 1 to 2 around the posterior region. The noise depends on $\psi$, so it should be assessed at several points of the posterior region (for example the MLE and a preliminary posterior mean) rather than at a single one, and then balanced against the number of effective draws per unit of computing time.
+
+**Proposal.** A random-walk proposal is efficient when $\Sigma\approx\frac{2.38^2}{d}\,\mathrm{Cov}(\xi\mid y)$ (Roberts, Gelman and Gilks, 1997, with $d=6$). The posterior covariance is unknown, so it is learned in two short pilot runs (the first with a small diagonal $\Sigma$, the second with the covariance learned from the first).
+
+**Convergence.** We run several chains from dispersed starts. With $n$ draws in each of $M$ (half-)chains, $W$ the mean within-chain variance and $B$ the between-chain variance of the means,
+
+$$
+\widehat R=\sqrt{\frac{\frac{n-1}{n}W+\frac1nB}{W}}\qquad(\text{split-}\widehat R,\ \text{values}\lesssim1.05\text{ are good}),
+\qquad
+\mathrm{ESS}=\frac{Mn}{1+2\sum_{k\ge1}\widehat\rho_k},
+$$
+
+where $\widehat\rho_k$ is the autocorrelation at lag $k$ and the sum is truncated at the first negative pair (Geyer). The ESS is the number of independent draws the correlated chain is worth.
+
+### 4.6 Correlations and identification
+
+The posterior also shows which combinations of parameters the data cannot separate. Three mechanisms are expected from the structure of the model.
+
+* **$\mu$ and $\alpha$: the volatility level.** Both move the average level $E[h]=\mu+\frac{\alpha/2}{1-\phi}$ (section 2.5). One unit of $\alpha$ is worth $\frac{1}{2(1-\phi)}$ units of $\mu$, a factor that is large when $\phi$ is close to one. The data inform the level $E[h]$ well, but the split between $\mu$ and $\alpha$ is informed only through the relation $\mu+\frac{\alpha}{2(1-\phi)}=\text{const}$, a ridge in the $(\mu,\alpha)$ plane. Since the slope depends on $\phi$, the ridge is expected to be curved, not a straight line.
+* **$\alpha$ and $\gamma_1$: two substitutes for the same asymmetry.** After a negative return, volatility rises because of $\alpha$ (a jump) and because of $\gamma_1<0$ (linear leverage). The sample mostly sees the net asymmetry (compare Figure 1: $\rho_{21}(1)$ depends on both), so a larger $\alpha$ is offset by a less negative $\gamma_1$, which gives a positive correlation. Through $\alpha$, $\gamma_1$ also inherits a link with $\mu$.
+* **$\phi$ and $\sigma_\eta^2$: persistence against noise.** More persistent log-volatility with smaller shocks, or less persistent with larger shocks, produce similar return series, a classical difficulty of SV models.
+
+**A correlation coefficient is only a linear summary.** It does not show whether a relation is straight, curved (as the $1/(1-\phi)$ factor above suggests) or multimodal. Scatterplots of the joint posterior with conditional means are the appropriate tool. Also, a ridge that appears in the posterior but not in a two-dimensional slice of the likelihood with the other parameters held fixed is a sign that the dependence involves several parameters at once.
+
+**Reparametrization.** Estimating $c=\mu(1-\phi)$, as the paper does (following Harvey and Shephard), is designed to decouple $\mu$ from $\phi$. It does not remove the dependence on $\alpha$, because
+
+$$
+E[h]=\frac{c+\alpha/2}{1-\phi},
+$$
+
+so the data fix the combination $c+\alpha/2$, and $c$ and $\alpha$ are expected to be negatively correlated. A parametrization that includes the mean level $m=E[h]=\mu+\frac{\alpha/2}{1-\phi}$ directly, $(m,\phi,\alpha,\gamma_1,\gamma_2,\log\sigma_\eta^2)$, separates the level of volatility from the shape of the response. What remains ($\alpha$ with $\gamma_1$) is not a matter of coordinates but of the information in the data. It can only be reduced with more observations, an informative prior or a restriction (the nested models of the paper, such as $\alpha=0$).
+
+**Consequences.** (i) Marginal intervals of $\mu$, $\alpha$ and $\gamma_1$ are wide even if the model is correctly specified, and only their combinations (the level and the net asymmetry) are reliably estimated. (ii) The random-walk proposal should use the full covariance, not a diagonal one. (iii) Hessian standard errors are marginal summaries of a surface that can be curved and correlated.
+
+### 4.7 What to expect
+
+| Property | Expectation |
+|---|---|
+| Exactness | The chain targets the exact posterior for any $N$, provided $\widehat L$ is unbiased |
+| Number of particles | $\mathrm{sd}(\log\widehat L)$ of order 1 to 2 around the posterior region, and too few particles make the chain stick |
+| Acceptance | About 15-25% with a well-tuned random walk |
+| Mixing | Strongly autocorrelated chains, so the ESS is much smaller than the number of iterations |
+| Uncertainty | Posterior intervals wider than Hessian-based ones where the likelihood is skewed or curved |
+| Prior influence | Small where the data are informative and visible for weakly identified parameters |
+| Cost | Thousands of filter runs, much more than one maximum-likelihood fit |
+
+---
+
+## 5. Comparison with the paper's method
+
+| | ABC filter-ML (paper) | Bootstrap PF-ML (this work) | PMMH (this work) |
+|---|---|---|---|
+| State | $(h_{t+1},h_t)$, dimension 2 | $h_t$, dimension 1 | $h_t$ |
+| Observation density | not available, replaced by a kernel on simulated $\tilde y$ | closed form $p_\epsilon(y_te^{-h_t/2})e^{-h_t/2}$ | closed form |
+| Extra tuning | kernel, bandwidth $h_t^*$ | none | proposal covariance, $N$, priors |
+| Bias of the likelihood | small bias from the bandwidth, on top of the Monte Carlo noise | none (unbiased $\widehat L$, and $\log\widehat L$ down-biased by $\approx\tau^2/2$) | none (exact posterior) |
+| Requirement | only needs to simulate the model | needs to evaluate $p_\epsilon$ and recover $\epsilon_t$ from $(y_t,h_t)$ | same as bootstrap PF |
+| Exact reference | no | yes (grid filter, 1-D state) | yes |
+| Output | point estimate + s.e. (Hessian) | point estimate + s.e. (Hessian) | full posterior (correlations, curvature) |
+| Typical cost | one optimization | one optimization | thousands of filter runs |
+| Smoothness trick | fixed seed + continuous resampling | fixed seed + continuous resampling | fresh numbers, systematic resampling |
+
+The ABC filter is more general (it works whenever the model can be simulated), while the bootstrap filter is simpler and exact, but only because here $\epsilon_t$ can be recovered from $(y_t,h_t)$.
